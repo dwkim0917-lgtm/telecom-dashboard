@@ -1,0 +1,127 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap');
+/* 유틸리티 매크로 대시보드와 같은 기본 디자인: IBM Plex Sans KR · 회청색 잉크 · 연녹회색 바탕 · 흰 카드 */
+:root{
+  color-scheme:light;
+  --page:#f1f5f5;--surface:#ffffff;--card:#ffffff;
+  --ink:#203540;--ink2:#4d626b;--muted:#74858d;
+  --grid:#e9eef0;--axis:#c9d3d6;--ring:#dce4e7;--line:#dce4e7;
+  --s1:#2a78d6;--s2:#eb6834;--s3:#1baf7a;--s4:#eda100;--s5:#e87ba4;--s6:#008300;--s7:#4a3aa7;--s8:#e34948;
+  --up:#b55b4e;--down:#547ca7;--mid:#eef2f2;
+  --accent:#427967;--accent2:#294850;--warn:#a07534;--crit:#b55b4e;--good:#3f7f5c;
+  --chip:#e6efea;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:12px/1.5 'IBM Plex Sans KR',system-ui,-apple-system,"Segoe UI","Malgun Gothic",sans-serif}
+a{color:#497287}
+button,select,input{font:inherit;color:var(--ink)}
+button,select{padding:7px 11px;border:1px solid var(--line);border-radius:4px;background:#fff;cursor:pointer}
+button:hover{background:#edf4f0}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #82aa98;outline-offset:2px}
+.top{position:sticky;top:0;z-index:5;height:55px;display:flex;align-items:center;gap:20px;padding:0 25px;background:#fff;border-bottom:1px solid var(--line)}
+.brand{display:flex;gap:4px;align-items:center;text-decoration:none;color:var(--ink);font-size:26px;font-weight:700}
+.brand span{color:#719549}
+.brand b{font-size:12px;letter-spacing:1.6px;margin-left:10px}
+.tabs{display:flex;gap:2px;margin-left:4px}
+.tabs a{text-decoration:none;color:var(--muted);font-size:12px;padding:6px 10px;border-radius:4px}
+.tabs a:hover{background:#edf4f0;color:var(--ink)}
+.tabs a.on{color:var(--ink);font-weight:600;background:var(--chip)}
+.upd{margin-left:auto;color:var(--muted);font-size:10px}
+.busy{position:sticky;top:55px;z-index:4;padding:6px 25px;background:#fbf6e9;color:#6b5320;font-size:11px;border-bottom:1px solid var(--line)}
+main{max-width:1920px;margin:0 auto;padding:18px 25px 30px}
+h1{font-size:22px;margin:0 0 4px;letter-spacing:-.6px}
+h2{display:flex;align-items:center;gap:10px;font-size:14px;letter-spacing:-.2px;margin:22px 0 10px}
+h2:after{content:'';height:1px;background:var(--line);flex:1;margin-left:8px}
+h3{font-size:13px;font-weight:600;margin:0 0 4px;letter-spacing:-.2px}
+.sub{color:var(--muted);font-size:10.5px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.filters{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0 12px;padding:9px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.seg{display:inline-flex;gap:3px;background:transparent}
+.seg button{padding:6px 9px;border:1px solid #dce5e4;border-radius:3px;font-size:11px;background:#fff}
+.seg button.on{background:var(--accent2);color:#fff;border-color:var(--accent2)}
+.card{background:#fff;border:1px solid var(--line);border-radius:5px;padding:12px 14px;min-width:0}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+@media (max-width:1100px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.grid2,.grid3{grid-template-columns:1fr}}
+@media (max-width:700px){.top{padding:0 14px;gap:10px}.brand b{display:none}.tabs a{padding:5px 7px;font-size:11px}.upd{display:none}main{padding:13px 12px}.kpis{grid-template-columns:1fr}}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:5px;padding:12px 14px;min-height:118px;display:flex;flex-direction:column;gap:3px}
+.kpi .lab{color:var(--ink);font-size:12px;font-weight:600}
+.kpi .val{font-size:23px;font-weight:600;letter-spacing:-.6px;font-variant-numeric:tabular-nums}
+.kpi .chg{font-size:10.5px;color:var(--ink2)}
+.kpi .foot{margin-top:auto;color:var(--muted);font-size:9.5px}
+.kpi svg{display:block}
+.pos{color:var(--up)}.neg{color:var(--down)}
+.mini{display:grid;grid-template-columns:44px 1fr 62px;gap:4px 6px;align-items:center;font-size:11px}
+.mini .bar{height:8px;position:relative;background:var(--mid);border-radius:2px}
+.mini .bar i{position:absolute;top:0;height:8px;border-radius:2px}
+.alerts{display:flex;flex-direction:column;max-height:340px;overflow:auto}
+.alert{display:grid;grid-template-columns:52px 84px 1fr;gap:8px;padding:7px 4px;border-bottom:1px solid var(--grid);font-size:11.5px}
+.alert:last-child{border-bottom:0}
+.tag{display:inline-block;padding:1px 7px;border-radius:3px;font-size:10px;font-weight:600;background:var(--chip);color:var(--ink2);text-align:center}
+.tag.high{background:#f6e3df;color:#8a3a2e}
+.alert .d,.alert .det{color:var(--muted);font-size:10.5px}
+table{border-collapse:collapse;width:100%;font-size:11px;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{font-size:10.5px;color:var(--ink2);font-weight:600;background:#f0f4f4;position:sticky;top:0}
+td:first-child,th:first-child{text-align:left}
+tr.grp td{background:#f0f4f4;font-weight:600}
+tbody tr:hover td{background:#f6f9f8}
+td.l,th.l{text-align:left}
+.tablewrap{overflow:auto;max-height:640px;border:1px solid var(--line);border-radius:5px;background:#fff}
+.heat td{text-align:center;font-weight:600;font-size:11px;border:2px solid #fff}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 9px;border:1px solid var(--line);border-radius:3px;background:#fff;font-size:11px;cursor:pointer;user-select:none}
+.chip.off{opacity:.45}
+.chip .key{width:14px;height:3px;border-radius:2px}
+.chart{position:relative}
+.chart svg{display:block;width:100%;overflow:visible}
+.chart text{fill:#84949c;font-size:9.5px;font-family:inherit}
+.chart .gl{stroke:var(--grid);stroke-width:1;stroke-dasharray:2 4}
+.chart .base{stroke:var(--axis);stroke-width:1}
+.chart .cross{stroke:#8899a2;stroke-width:1;stroke-dasharray:2 3}
+.chart .ev{stroke:var(--muted);stroke-width:1;stroke-dasharray:2 3}
+.chart .evt{fill:var(--ink2);font-size:9.5px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;margin:2px 0 4px;font-size:10.5px;color:var(--ink2)}
+.legend span{display:inline-flex;align-items:center;gap:5px}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px}
+.legend i.box{height:9px;width:9px}
+.tip{position:fixed;z-index:20;pointer-events:none;background:#203540;color:#fff;border-radius:3px;padding:6px 9px;font-size:11px;box-shadow:0 4px 14px rgba(21,43,60,.25);min-width:140px;max-width:340px}
+.tip .t{color:#b9c7cd;font-size:10px;margin-bottom:3px}
+.tip .r{display:grid;grid-template-columns:14px auto 1fr;gap:6px;align-items:center;line-height:1.6}
+.tip .r i{width:12px;height:3px;border-radius:2px}
+.tip .r b{font-variant-numeric:tabular-nums;font-weight:600}
+.tip .r span{color:#d5dfe3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.timeline{display:flex;flex-direction:column}
+.tl{display:grid;grid-template-columns:96px 82px 1fr;gap:10px;padding:8px 2px;border-bottom:1px solid var(--grid)}
+.tl.fut{background:#f6f9f8}
+.tl .d{font-variant-numeric:tabular-nums;color:var(--ink2)}
+.tl .ti{font-weight:600}
+.tl .de{color:var(--ink2);font-size:11px}
+.tl .src{color:var(--muted);font-size:10px}
+.today{padding:4px 2px;color:var(--accent);font-weight:700;font-size:11px;border-bottom:2px solid var(--accent)}
+.note{color:var(--muted);font-size:10px;margin-top:6px;line-height:1.5}
+.ok{color:var(--good);font-weight:600}.fail{color:var(--crit);font-weight:600}.part{color:var(--warn);font-weight:600}
+.cap{display:inline-block;height:8px;background:var(--s1);border-radius:2px;vertical-align:middle}
+.empty{color:var(--muted);padding:20px;text-align:center}
+
+table.wrap td,table.wrap th{white-space:normal;vertical-align:top;line-height:1.45}
+
+details.more{margin-top:12px;border:1px solid var(--line);border-radius:6px;background:#fff;padding:8px 12px}
+details.more>summary{cursor:pointer;font-weight:600;color:var(--ink2,#4a5a62);font-size:13px}
+
+/* 2026-12-04 PDF 저장(브라우저 인쇄 → PDF). A4 세로 축소, 차트는 SVG 벡터 */
+@media print{
+ @page{size:A4 portrait;margin:7mm}
+ html,body{background:#fff!important}
+ body{zoom:.6;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .top{position:static;height:auto;padding:4px 0;border:0}
+ .tabs,#btn-pdf,#btn-quick,#btn-full,.busy,.tip,.seg,.filters select{display:none!important}
+ main{padding:0!important}
+ .card,section.card,table,svg,.kpi{break-inside:avoid;page-break-inside:avoid}
+ h2{break-after:avoid;page-break-after:avoid}
+ th{position:static}
+ a{color:inherit;text-decoration:none}
+ [style*="overflow:auto"],[style*="max-height"]{overflow:visible!important;max-height:none!important}
+ .grid2{grid-template-columns:repeat(2,minmax(0,1fr))!important}.grid3{grid-template-columns:repeat(3,minmax(0,1fr))!important}.kpis{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+ svg{max-width:100%;height:auto}
+}

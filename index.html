@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Telecom Dashboard | 통신서비스·통신장비</title>
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="style.css">
+<style>#btn-quick,#btn-full,#aidc-est{display:none!important}</style></head>
+<body>
+<header class="top">
+  <a class="brand" href="#home">T<span>↗</span><b>TELECOM / DASHBOARD</b></a>
+  <nav class="tabs" id="tabs">
+    <a href="#home" data-tab="home">홈</a>
+    <a href="#industry" data-tab="industry">통신사</a>
+    <a href="#trade" data-tab="trade">통신장비</a>
+    <a href="#aidc" data-tab="aidc">AIDC</a>
+    <a href="#policy" data-tab="policy">정책</a>
+    <a href="#appendix" data-tab="appendix">Appendix</a>
+  </nav>
+  <span class="upd" id="upd"></span>
+  <button id="btn-pdf" title="지금 보고 있는 탭을 PDF로 저장 — 인쇄 창에서 대상 'PDF로 저장' 선택 (접힌 표도 펼쳐서 저장)">PDF 저장</button>
+  <button id="btn-quick" title="국내 현재가·해외 종가·수급·공시·알림만 갱신 (약 1~2분)">시세 갱신</button>
+  <button id="btn-full" title="업황(KTOA·과기정통부)·재무까지 전체 갱신 (약 3~5분)">전체 갱신 ↻</button>
+</header>
+<div id="busy" class="busy" hidden></div>
+<main id="view"></main>
+<div id="tip" class="tip" role="tooltip" hidden></div>
+<script src="app.js"></script>
+<script src="dcmap.js"></script>
+<script src="fresh.js"></script>
+<script src="signals.js"></script>
+<script src="macro.js"></script>
+</body>
+</html>
