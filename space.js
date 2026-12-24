@@ -20,7 +20,7 @@ function spSrcTable(rows, cols) {
 }
 
 function renderSpace(v) {
-  v.innerHTML = `<h1>우주 — 위성·발사·궤도 데이터센터</h1>
+  v.innerHTML = `<div id="sp-topics"></div><div id="sp-appendix"></div><h1>Appendix — 기존 자료: 위성·발사·궤도 데이터센터</h1>
   <div class="sub">궤도 투입 위성 · 사업자별 위성 · SpaceX 발사 · 궤도 데이터센터 FCC 신청 · 작동 원리(전력·열·데이터) · 위성통신 수요 산출 · 표의 F는 1차 자료 또는 2곳 일치, 추정·추론·계산은 별도 표시 · manual/space_*.csv</div>
   <div class="kpis" id="sp-kpi"></div>
   <h2>궤도 투입 위성 수</h2>
@@ -51,6 +51,7 @@ function renderSpace(v) {
   <div class="grid2" style="grid-template-columns:1fr 1.3fr">${card('필요 용량 vs 공급 용량 (Tbps)', '필요 용량 = 피크 시간 트래픽 ÷ 목표 이용률 · 공급 = 궤도상 위성 × 위성당 용량 × 서비스 가능 비율', '<div id="sp-c-dem"></div>')}${card('가입자 × 사용량 → 트래픽 → 필요 용량', '가입자(백만) · 가입자당 월 사용량(GB) · 연간 트래픽(EB) · 평균 Tbps = 월 바이트×8÷초 · 가정은 표 아래', '<div id="sp-t-dem" style="overflow:auto"></div>')}</div>
   <div class="grid2" style="margin-top:12px">${card('1인당 사용량이란? — 위성 인터넷 가입자 1명의 월 데이터량', 'Starlink 공식 GB/월은 미공개(S-1에도 없음) → 범위로 추정 · 비교 기준 = 유선·모바일 1인당 사용량', '<div id="sp-usage"></div>')}${card('Starlink 가입자 전망 (2030E) · ARPU', '모델(2030E 3,400만)은 외사 전망(4,600만~1.16억)보다 보수적', '<div id="sp-t-slf"></div>')}</div>
   <div id="sp-foot"></div>`;
+  if (typeof renderSpaceTopics === 'function') safe('우주 3대 주제', () => renderSpaceTopics(v.querySelector('#sp-topics')), v.querySelector('#sp-topics'));
   safe('sp-kpi', spKpi, '#sp-kpi'); safe('sp-sats', spSats, '#sp-c-sats'); safe('sp-lch', spLaunch, '#sp-c-lch'); safe('sp-odc', spOdc, '#sp-t-odc');
   safe('sp-dia', spDiagram, '#sp-dia'); safe('sp-rad', spRadiator, '#sp-rad'); safe('sp-inf', spInference, '#sp-inf'); safe('sp-par', spParams, '#sp-t-par'); safe('sp-dem', spDemand, '#sp-t-dem');
   safe('sp-lm', spLaunchModel, '#sp-t-lm'); safe('sp-lf', spLaunchFcst, '#sp-t-lf'); safe('sp-val', spValuation, '#sp-c-val'); safe('sp-odcf', spOdcFcst, '#sp-t-odcf'); safe('sp-d2d', spD2D, '#sp-t-d2d'); safe('sp-use', spUsage, '#sp-usage'); safe('sp-slf', spStarlinkFcst, '#sp-t-slf');

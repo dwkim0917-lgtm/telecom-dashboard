@@ -15,12 +15,12 @@
   ];
   // ── 매크로 지표별 관련 종목(대시보드 분류 · 연결은 사업 노출 기준, 인과 아님)
   const LINK = [
-    {k: '무선 장비 출하·수주', ser: ['A34XVS', 'A34XNO', 'PCU334220334220'], ids: ['218410', '032500', '050890', '088800', '230240', '073490', '049080', 'NOK', 'ERIC']},
-    {k: '유선·광 장비 출하·가격', ser: ['A34XVS', 'A34XUO', 'PCU334210334210', 'IZ3342'], ids: ['039560', '115440', '056360', '138080', '046970', 'CSCO', 'ANET', 'CIEN', 'LITE']},
+    {k: '무선 장비 출하·수주', ser: ['A34DVS', 'A34DNO', 'PCU334220334220'], ids: ['218410', '032500', '050890', '088800', '230240', '073490', '049080', 'NOK', 'ERIC']},
+    {k: '유선·광 장비 출하·가격', ser: ['A34DVS', 'A34DUO', 'PCU334210334210', 'IZ3342'], ids: ['039560', '115440', '056360', '138080', '046970', 'CSCO', 'ANET', 'CIEN', 'LITE']},
     {k: '전선·케이블 가격', ser: ['PCU3359233592', 'PCU3359293359291'], ids: ['010170', 'GLW']},
-    {k: '고객(미국 통신사 Capex 주체)', ser: ['A34XNO'], ids: ['T', 'VZ', 'TMUS']},
+    {k: '고객(미국 통신사 Capex 주체)', ser: ['A34DNO'], ids: ['T', 'VZ', 'TMUS']},
   ];
-  const NAME = {A34XVS: '출하', A34XTI: '재고', A34XNO: '신규수주', A34XUO: '수주잔고', IZ3342: '수입물가', PCU33423342: '통신장비 PPI', PCU334210334210: '유선장비 PPI', PCU334220334220: '무선장비 PPI', PCU3359233592: '통신·에너지 전선 PPI', PCU3359293359291: '비철 전력 전선 PPI'};
+  const NAME = {A34DVS: '출하', A34DTI: '재고', A34DNO: '신규수주', A34DUO: '수주잔고', IZ3342: '수입물가', PCU33423342: '통신장비 PPI', PCU334210334210: '유선장비 PPI', PCU334220334220: '무선장비 PPI', PCU3359233592: '통신·에너지 전선 PPI', PCU3359293359291: '비철 전력 전선 PPI'};
 
   const fm = d => d ? d.slice(2, 4) + '.' + d.slice(5, 7) : '—';
   const sorted = o => Object.entries(o || {}).filter(e => e[1] != null && isFinite(e[1])).sort((a, b) => a[0] < b[0] ? -1 : 1);
@@ -32,8 +32,8 @@
 
   // ───────── ① 7GHz
   function spectrumHTML() {
-    const R = (S.data.manual.us_spectrum || []).filter(r => /7GHz|7\.125|어퍼 C밴드|Auction 115|C밴드\(3\.7|Pdium|WRC-27/.test(r.title + r.detail)).sort((a, b) => a.date < b.date ? -1 : 1);
-    const today = new Date().toISOString().slice(0, 10);
+    const R = (S.data.manual.us_spectrum || []).filter(r => /7GHz|7\.125|어퍼 C밴드|Auction 115|C밴드\(3\.7|WRC-27/.test(r.title + r.detail)).sort((a, b) => a.date < b.date ? -1 : 1);
+    const today = todayKST();
     const dd = d => { const n = Math.round((Date.parse(d) - Date.parse(today)) / 864e5); return n > 0 ? `D-${n}` : n === 0 ? 'D-day' : ''; };
     const near = (R.find(r => r.date >= addMonths(today, -1)) || {}).date;
     const rows = R.map(r => `<tr${r.date === near ? ' id="mc-near"' : ''}><td class="l" style="white-space:nowrap">${esc(r.date.slice(2).replace(/-/g, '.'))}<div class="sub">${esc(dd(r.date))}</div></td><td class="l"><b>${esc(r.title)}</b><div class="sub">${esc(r.detail)}</div>${r.impact && r.impact !== '—' ? `<div class="sub" style="color:var(--ink2)">→ ${esc(r.impact)}</div>` : ''}</td><td class="l">${tag(r.status, /예정|진행/.test(r.status))}</td></tr>`).join('');
@@ -56,10 +56,10 @@
   // ───────── ② Macro Index
   function macroCalc() {
     const M = S.data.uscensus?.macro || {};
-    if (!M.A34XVS || !M.A34XTI) return null;
+    if (!M.A34DVS || !M.A34DTI) return null;
     const Y = {}; for (const k of Object.keys(M)) Y[k] = yoyMap(M[k].points);
-    const spread = new Map(); for (const [d, a] of Y.A34XVS) { const b = Y.A34XTI.get(d); if (b != null) spread.set(d, a - b); }
-    const bb = new Map(); const vs = new Map(sorted(M.A34XVS.points)), no = new Map(sorted(M.A34XNO?.points));
+    const spread = new Map(); for (const [d, a] of Y.A34DVS) { const b = Y.A34DTI.get(d); if (b != null) spread.set(d, a - b); }
+    const bb = new Map(); const vs = new Map(sorted(M.A34DVS.points)), no = new Map(sorted(M.A34DNO?.points));
     for (const d of vs.keys()) { const a = ma(no, d, 3), b = ma(vs, d, 3); if (a != null && b) bb.set(d, a / b); }
     return {M, Y, spread, bb};
   }
@@ -70,7 +70,7 @@
     const hist = [...spread.values()];
     const kpi = (lab, val, chg, foot) => `<div class="kpi" style="min-height:96px"><div class="lab">${lab}</div><div class="val">${val}</div><div class="chg">${chg}</div><div class="foot">${foot}</div></div>`;
     const ylast = k => { const m = Y[k]; if (!m || !m.size) return [null, null]; const d = [...m.keys()].at(-1); return [m.get(d), d]; };
-    const [ys, ds] = ylast('A34XVS'), [yi] = ylast('A34XTI'), [yn] = ylast('A34XNO'), [yu] = ylast('A34XUO'), [yp, dp] = ylast('PCU33423342'), [yw] = ylast('PCU334220334220');
+    const [ys, ds] = ylast('A34DVS'), [yi] = ylast('A34DTI'), [yn] = ylast('A34DNO'), [yu] = ylast('A34DUO'), [yp, dp] = ylast('PCU33423342'), [yw] = ylast('PCU334220334220');
     const bbl = bb.get(last), bb12 = bb.get(addMonths(last, -12));
     // 표
     const rows = Object.keys(NAME).filter(k => M[k]).map(k => {
@@ -83,7 +83,7 @@
     return `<h2>글로벌 통신 Macro Index — 미국 통신장비 출하·재고·수주·가격</h2>
     <div class="kpis">
       ${kpi('출하−재고 YoY', `${pp(sp)}`, `3개월 전 ${pp(sp3)} · 1993년 이후 ${nf(pctile(hist, sp), 0)}백분위`, `비방산 통신장비 · ${fm(last)} · 양수 = 출하가 재고보다 빠르게 증가`)}
-      ${kpi('출하 · 재고 YoY', `${pct(ys)} <span class="sub">/ ${pct(yi)}</span>`, `신규수주 ${pct(yn)} · 수주잔고 ${pct(yu)}`, `Census M3 34X · ${fm(ds)}`)}
+      ${kpi('출하 · 재고 YoY', `${pct(ys)} <span class="sub">/ ${pct(yi)}</span>`, `신규수주 ${pct(yn)} · 수주잔고 ${pct(yu)}`, `Census M3 34D · ${fm(ds)}`)}
       ${kpi('수주/출하 (3개월 평균)', nf(bbl, 2), `1년 전 ${nf(bb12, 2)} · 1 초과 = 수주가 출하보다 많음`, '신규수주 ÷ 출하액')}
       ${kpi('통신장비 PPI YoY', pct(yp), `무선장비 PPI ${pct(yw)} · 수입물가 ${pct(ylast('IZ3342')[0])}`, `BLS · ${fm(dp)}`)}
     </div>
@@ -96,7 +96,7 @@
       <section class="card"><h3>전선·케이블 PPI YoY</h3><div id="mc-wire"></div><div class="note">비철금속 전력 전선은 구리 가격 영향이 크다 (F) · 광케이블 PPI(335921)는 2025-06 이후 발표 중단</div></section>
     </div>
     <section class="card" style="margin-top:12px"><h3>지표 요약</h3><div style="overflow:auto"><table><thead><tr><th class="l">지표</th><th>최신</th><th>전월 대비</th><th>전년 대비</th><th>3개월 평균 YoY</th><th>YoY 10년 백분위</th><th>10년 고점 대비</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <div class="note">출처: US Census Bureau M3(제조업 출하·재고·수주), BLS PPI·수입물가 — FRED 경유 자동 수집(collect/uscensus.py, 평일 09:20) · 34X = 비방산 통신장비 · iM증권 통신 Weekly '글로벌 통신 Macro Index'와 같은 계열 · 갱신 ${esc(S.data.uscensus?.updated || '')}${S.data.uscensus?.errors?.macro ? ' · <span class="dn">일부 수집 실패</span>' : ''}</div></section>`;
+    <div class="note">출처: US Census Bureau M3(제조업 출하·재고·수주), BLS PPI·수입물가 — FRED 경유 자동 수집(collect/uscensus.py, 평일 09:20) · 34D = 비방산 통신장비 · iM증권 통신 Weekly '글로벌 통신 Macro Index'와 같은 계열 · 갱신 ${esc(S.data.uscensus?.updated || '')}${S.data.uscensus?.errors?.macro ? ' · <span class="dn">일부 수집 실패</span>' : ''}</div></section>`;
   }
   function macroCharts(C) {
     if (!C) return;
@@ -111,8 +111,8 @@
     const bbs = new Map([...bb].map(([d, v]) => [d, (v - 1) * 100]));
     line('#mc-sp-s', '2022-01-01', [{name: '출하−재고 YoY(%p)', m: spread, color: col(0)}, {name: '(수주/출하 − 1)×100', m: bbs, color: col(3), dash: true}, {name: '0', m: zero(spread), color: '#b9c3c6', dash: true}]);
     const lv = k => new Map(sorted(M[k]?.points));
-    line('#mc-lv', '2010-01-01', [{name: '출하', m: lv('A34XVS')}, {name: '총재고', m: lv('A34XTI')}, {name: '신규수주', m: lv('A34XNO'), dash: true}], {yfmt: v => nf(v / 1000, 1) + 'k'});
-    line('#mc-yoy', '2010-01-01', ['A34XVS', 'A34XTI', 'A34XNO', 'A34XUO'].filter(k => Y[k]).map((k, i) => ({name: NAME[k], m: Y[k], dash: i === 3})));
+    line('#mc-lv', '2010-01-01', [{name: '출하', m: lv('A34DVS')}, {name: '총재고', m: lv('A34DTI')}, {name: '신규수주', m: lv('A34DNO'), dash: true}], {yfmt: v => nf(v / 1000, 1) + 'k'});
+    line('#mc-yoy', '2010-01-01', ['A34DVS', 'A34DTI', 'A34DNO', 'A34DUO'].filter(k => Y[k]).map((k, i) => ({name: NAME[k], m: Y[k], dash: i === 3})));
     line('#mc-px', '2010-01-01', ['IZ3342', 'PCU33423342', 'PCU334210334210', 'PCU334220334220'].filter(k => Y[k]).map(k => ({name: NAME[k], m: Y[k]})));
     line('#mc-wire', '2010-01-01', ['PCU3359233592', 'PCU3359293359291'].filter(k => Y[k]).map(k => ({name: NAME[k], m: Y[k]})));
   }

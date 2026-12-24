@@ -176,7 +176,8 @@ function barChart(el, cfg) {
     if (stacked) { let p = 0, n = 0; series.forEach(s => { const v = s.values[i] || 0; v >= 0 ? p += v : n += v; }); hi = Math.max(hi, p); lo = Math.min(lo, n); }
     else series.forEach(s => { const v = s.values[i]; if (v != null) { hi = Math.max(hi, v); lo = Math.min(lo, v); } });
   });
-  const ticks = niceTicks(lo, hi * 1.04 || 1, 5), y0 = ticks[0], y1 = ticks.at(-1);
+  const ticks = niceTicks(lo, hi * 1.04 || 1, 5); if (ticks.length > 1 && ticks.at(-1) < hi) ticks.push(+(ticks.at(-1) + ticks[1] - ticks[0]).toFixed(10));   // 최댓값이 마지막 눈금을 넘으면 막대가 그림 밖으로 나가던 문제
+  const y0 = ticks[0], y1 = ticks.at(-1);
   const Y = v => m.t + (1 - (v - y0) / (y1 - y0)) * (H - m.t - m.b);
   const cw = (W - m.l - m.r) / x.length, gap = Math.min(8, cw * 0.25);
   let svg = `<svg viewBox="0 0 ${W} ${H}" height="${H}" role="img">`;
@@ -823,7 +824,7 @@ function renderTrade(v) {
   }
   const fl = L.flash?.rows || [], f = fl.filter(r => r['수출']).at(-1);
   if (f) kp.push({lab: `수출 잠정치 ${f.key}`, val: pct(f['수출'].yoy), chg: `반도체 ${pct(f['반도체']?.yoy)} · 무선통신기기 ${f['무선통신기기'] ? pct(f['무선통신기기'].yoy) : '본문 미언급'}`, foot: `관세청 보도자료 · 수출 ${nf(f['수출'].amt, 0)}억$${f['반도체']?.from === '산업부' ? ` · 품목: 산업부 수출입동향(반도체 ${nf(f['반도체'].amt, 0)}억$)` : ''}`});
-  const cm1 = [...(C.cn_optmod_export_total_usd || []), ...(C.cn_optmod_export_total_cny || [])].filter(x => x.basis === 'monthly').sort((a, b) => a.period.localeCompare(b.period));
+  const cm1 = [...(C.cn_optmod_export_total_cny || []), ...(C.cn_optmod_export_total_usd || [])].filter(x => x.basis === 'monthly').sort((a, b) => a.period.localeCompare(b.period));
   const cu = cm1.at(-1);
   if (cu) kp.push({lab: `중국 광모듈 수출 (${cu.period})`, val: nf(cu.value, 1) + (/美元|USD/.test(cu.unit) ? '억$' : '억위안'), chg: esc(cu.note.split('/').slice(0, 2).join('·')) + (/단일/.test(cu.note + (cu.confidence || '')) || cu.confidence === 'L' ? ' <span class="tag">단일출처</span>' : ''), foot: `HS 85177950 · ${cu.source}`});
   const hs = ['MSFT', 'AMZN', 'GOOGL', 'META', 'ORCL'], sec = L.sec?.series || {};
@@ -843,7 +844,7 @@ function renderTrade(v) {
   <div class="grid2">${card('미국 통신 3사 분기 Capex', '십억달러 · SEC XBRL (T·VZ는 YTD 차감) · 차트는 XBRL capex(AT&T는 벤더금융 제외) · 2026 가이던스: AT&T 23~24(capital investment = capex+벤더금융) · VZ 16.0~16.5 · TMUS 약 10.0(모두 유지)', '<div id="c-ustel"></div>')}${card('일본 통신 4사 설비투자', '십억엔 · 회사 IR 기준(발생) 연간 실적·계획 · CF 기준(Yahoo)은 표 아래 별도', '<div id="c-jpcap"></div><div id="t-jpcap"></div>')}</div>
   <div class="grid2" style="margin-top:14px">${card('미국 통신사 설비투자 — 유선/무선 (Census ACES)', '백만달러 · 고용 기업 · 유선(5171)·무선(5172), 2020~ 통합(5173) · 연 1회 · 2022년이 최신(ACES→AIES 개편)', '<div id="c-aces"></div><div id="t-aces" style="overflow:auto;margin-top:8px"></div>')}${card('미국 통신 건설투자 (Census, FRED)', '십억달러 · 월별 계절조정 연율 · TLCOMCONS 총·PRCOMCONS 민간 · 전화·케이블·인터넷망·기지국·광케이블 공사, 유선/무선 구분 없음', '<div id="c-comcons"></div><div class="sub" id="n-comcons" style="margin-top:6px"></div>')}</div>
   <div class="grid2" style="margin-top:14px">${card('미국 주파수 파이프라인', '대역 · MHz · 상태 · 장비 수요 관련성 · manual/us_bands.csv', '<div id="t-usb" style="max-height:420px;overflow:auto"></div>')}${card('미국 주파수·통신사·장비 일정 (향후 18개월 + 최근)', '경매→클리어링→상용 가능→발주·설치 · manual/us_spectrum.csv', '<div id="t-ust" style="max-height:420px;overflow:auto"></div>')}</div>
-  <div class="note">(O) 어퍼 C밴드(3.98–4.14GHz) Auction 115는 2027-04-27 입찰(잠정, 최종 절차 공고 전), 상용 개시는 2030-12-31(상위 75 PEA) → 신규 대역 장비 발주는 2029~30년이 본격 시점일 가능성. 2027~28년은 600MHz 신규 저대역·Open RAN 교체 잔여·FWA 증설이 수요 축. 경매대금이 장비 Capex를 잠식할 위험(T-Mobile 언급).</div>
+  <div class="note">(O) 어퍼 C밴드(3.98–4.14GHz) Auction 115는 2027-04-27 입찰 시작(확정, FCC DA 26-1219), 상용 개시는 2030-12-31(상위 75 PEA) → 신규 대역 장비 발주는 2029~30년이 본격 시점일 가능성. 2027~28년은 600MHz 신규 저대역·Open RAN 교체 잔여·FWA 증설이 수요 축. 경매대금이 장비 Capex를 잠식할 위험(T-Mobile 언급).</div>
   <h2>북미 주파수 — 3사 분할</h2>
   <div class="sub" style="margin:-4px 0 8px">Verizon·AT&amp;T·T-Mobile의 대역별 전국 평균 보유 MHz(인구가중) · 위 파이프라인 표가 "앞으로 나올 대역"이라면 이 표는 "지금 누가 얼마나 갖고 있나" · manual/us_holdings.csv</div>
   <div class="grid2">${card('sub-6GHz 보유량', '평균 MHz · 저대역 / 중대역 FDD / 중대역 TDD', '<div id="c-ush"></div>')}${card('대역별 보유', '평균 MHz · 굵은 숫자 = 5G 주력 용량 대역 · 셀에 마우스를 올리면 용도·거래 내역', '<div id="t-ush" style="overflow:auto"></div>')}</div>
@@ -915,7 +916,7 @@ function renderTrade(v) {
   const dests = ['US', 'MY', 'TH', 'TW', 'HK', 'MX', 'SG', 'IE', 'NL', 'DE', 'JP', 'VN'];
   const dv = (c, per) => (C['cn_optmod_export_dest_' + c] || []).find(x => x.period === per && /美元/.test(x.unit))?.value;
   const tot = per => (C.cn_optmod_export_total_usd || []).find(x => x.period === per)?.value;
-  $('#t-dest').innerHTML = `<table><thead><tr><th class="l">목적지</th><th>2024</th><th>비중</th><th>2025</th><th>비중</th><th>YoY</th><th>2026 1Q</th></tr></thead><tbody>${dests.map(c => { const a = dv(c, '2024'), b = dv(c, '2025'), q = dv(c, '2026-03-YTD'); return `<tr><td class="l">${esc(CTY[c] || c)}</td><td>${nf(a, 2)}</td><td>${a ? nf(a / tot('2024') * 100, 0) + '%' : '—'}</td><td>${nf(b, 2)}</td><td>${b ? nf(b / tot('2025') * 100, 0) + '%' : '—'}</td><td class="${sgn(b - a)}">${a && b ? pct((b / a - 1) * 100, 0) : '—'}</td><td>${q ? nf(q, 2) : '—'}</td></tr>`; }).join('')}<tr class="grp"><td class="l">합계</td><td>${nf(tot('2024'), 2)}</td><td></td><td>${nf(tot('2025'), 2)}</td><td></td><td>${pct((tot('2025') / tot('2024') - 1) * 100, 0)}</td><td>${nf(tot('2026-03-YTD'), 2)}</td></tr></tbody></table><div class="note">jcksj·智研咨询 (2개 출처 일치 항목 다수) · 2026 1Q는 bigtradedata · 2026.7 누계 비중: 말레이시아 39.5%·대만 15.0%·미국 7.6%(단일출처)</div>`;
+  $('#t-dest').innerHTML = `<table><thead><tr><th class="l">목적지</th><th>2024</th><th>비중</th><th>2025</th><th>비중</th><th>YoY</th><th>2026 1Q</th><th>2026 1~10월</th><th>비중</th></tr></thead><tbody>${dests.map(c => { const a = dv(c, '2024'), b = dv(c, '2025'), q = dv(c, '2026-03-YTD'), o = dv(c, '2026-10-YTD'); return `<tr><td class="l">${esc(CTY[c] || c)}</td><td>${nf(a, 2)}</td><td>${a ? nf(a / tot('2024') * 100, 0) + '%' : '—'}</td><td>${nf(b, 2)}</td><td>${b ? nf(b / tot('2025') * 100, 0) + '%' : '—'}</td><td class="${sgn(b - a)}">${a && b ? pct((b / a - 1) * 100, 0) : '—'}</td><td>${q ? nf(q, 2) : '—'}</td><td>${o ? nf(o, 2) : '—'}</td><td>${o ? nf(o / tot('2026-10-YTD') * 100, 0) + '%' : '—'}</td></tr>`; }).join('')}<tr class="grp"><td class="l">합계</td><td>${nf(tot('2024'), 2)}</td><td></td><td>${nf(tot('2025'), 2)}</td><td></td><td>${pct((tot('2025') / tot('2024') - 1) * 100, 0)}</td><td>${nf(tot('2026-03-YTD'), 2)}</td><td>${nf(tot('2026-10-YTD'), 2)}</td><td></td></tr></tbody></table><div class="note">jcksj·智研咨询 (2개 출처 일치 항목 다수) · 2026 1Q는 bigtradedata · 2026 1~10월은 美亚视野(단일출처, 공개된 4개국만)</div>`;
   const pv = ['JS', 'SC', 'GD', 'HB'], pn = {JS: '장쑤', SC: '쓰촨', GD: '광둥', HB: '후베이'};
   const pmx = [...new Set(pv.flatMap(c => (C['cn_optmod_export_prov_' + c] || []).filter(x => x.basis === 'monthly').map(x => x.period + '-01')))].sort();
   barChart($('#c-prov'), {x: pmx, xfmt: ym, yfmt: v => nf(v, 0), series: pv.map((c, i) => ({name: pn[c], color: col(i), values: pmx.map(d => (C['cn_optmod_export_prov_' + c] || []).find(x => x.basis === 'monthly' && x.period + '-01' === d)?.value ?? null)}))});
@@ -1039,7 +1040,7 @@ function renderPolicy(v) {
   }
   if (!put) tl += `<div class="today">오늘 ${today}</div>`;
   const row = p => `<tr><td class="l">${esc(p.date)}</td><td class="l"><span class="tag">${esc(p.category)}</span></td><td class="l" style="white-space:normal">${esc(p.title)}</td><td class="l sub" style="white-space:normal">${esc(p.impact || '')}</td></tr>`;
-  v.innerHTML = `<h1>정책</h1><div class="sub">통신·주파수·AIDC·전력·해저케이블·보안·미국 규제 · manual/policy.csv (${P.length}건) 수정 후 새로고침</div>
+  v.innerHTML = `<h1>정책</h1><div class="sub">통신·주파수·AIDC·전력·해저케이블·보안·미국 규제·리서치 참고일정 · manual/policy.csv (${P.length}건) 수정 후 새로고침</div>
   <div class="kpis" style="margin-top:12px;grid-template-columns:repeat(4,minmax(0,1fr))">
     <div class="kpi"><div class="lab">향후 90일 일정</div><div class="val">${up.length}건</div><div class="chg">${esc(up.slice(0, 2).map(p => p.date.slice(5) + ' ' + p.title).join(' · ') || '—')}</div><div class="foot">${esc(in90)}까지</div></div>
     <div class="kpi"><div class="lab">최근 60일</div><div class="val">${recent.length}건</div><div class="chg">${esc(recent.slice(-2).map(p => p.title).join(' · ') || '—')}</div><div class="foot">완료·발표 기준</div></div>
@@ -1789,6 +1790,7 @@ function extras(tab, v) {
   try { if (typeof renderSignals === 'function' && (tab === 'trade' || tab === 'aidc')) renderSignals(slot('x-signals'), tab); } catch (e) { console.error('signals', e); }
   try { if (typeof renderSignals === 'function' && tab === 'home') renderSignals(slot('x-signals', 'end'), 'home'); } catch (e) { console.error('signals', e); }
   try { if (typeof renderMacro === 'function' && tab === 'trade') { const h = [...v.querySelectorAll('h2')].find(x => /고객 통신사 Capex/.test(x.textContent)); const d = document.createElement('div'); d.id = 'x-macro'; h ? h.before(d) : v.appendChild(d); renderMacro(d); } } catch (e) { console.error('macro', e); }
+  try { if (typeof renderTransport === 'function' && tab === 'trade') { const h = [...v.querySelectorAll('h2')].find(x => /고객 통신사 Capex/.test(x.textContent)); const d = document.createElement('div'); d.id = 'x-transport'; h ? h.before(d) : v.appendChild(d); renderTransport(d); } } catch (e) { console.error('transport', e); }
   try { if (typeof renderFreshness === 'function' && (tab === 'home' || tab === 'appendix')) renderFreshness(slot('x-fresh'), tab); } catch (e) { console.error('fresh', e); }
 }
 const VIEWS = {home: renderHome, industry: renderIndustry, trade: renderTrade, aidc: renderAidc, space: v => typeof renderSpace === 'function' ? renderSpace(v) : (v.innerHTML = '<div class="empty">space.js 로드 실패</div>'), policy: renderPolicy, appendix: renderAppendix};
