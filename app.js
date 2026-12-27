@@ -561,6 +561,7 @@ function wiredNet() {
   if (yN && perN) $('#t-wauto').innerHTML = `<table class="wrap"><thead><tr><th class="l">회사</th><th>유형자산 취득 ${yN} ${PL[perN]}</th><th>전년 동기</th><th>증감</th><th>${yN - 1} 연간</th><th>망접속정산비용 ${PL[perN]}</th><th>전년 동기</th></tr></thead><tbody>${COS.map(([c, f, n]) => { const a = g(c, yN, f, 'ppe'), b = g(c, yN - 1, f, 'ppe'), fy = WD[`${c}|${yN - 1}|FY|${f}`]?.ppe, ic = g(c, yN, f, 'ic_cost'), ic0 = g(c, yN - 1, f, 'ic_cost'); if (a == null && fy == null) return ''; const d = a != null && b ? (a / b - 1) * 100 : null; return `<tr><td class="l">${esc(n)}</td><td>${a == null ? '—' : nf(a, 1)}</td><td>${b == null ? '—' : nf(b, 1)}</td><td class="${sgn(d)}">${d == null ? '—' : pct(d, 0)}</td><td>${fy == null ? '—' : nf(fy, 1)}</td><td>${ic == null ? '—' : nf(ic, 1)}</td><td>${ic0 == null ? '—' : nf(ic0, 1)}</td></tr>`; }).join('')}</tbody></table><div class="sub" style="margin-top:4px">갱신 ${esc(S.data.wirednet?.updated || '—')} · KT·SKB 접속비용과 SKT 접속수익은 분기보고서 주석·손익계산서에 있으나 재무 API로는 잡히지 않음 → 분기보고서 제출 후 manual/wired_ic_quarterly.csv 갱신(LGU+는 연 1회, 사업보고서)</div>`;
   else $('#t-wauto').innerHTML = '<div class="empty">data/wirednet.json 없음 — 전체 갱신 후 표시</div>';
   leasedLine();
+  safe('전용회선 연도별', leasedHist, '#ll-hist');
 }
 
 // 전용회선 시장 — manual/leased_line.csv (KISDI 경쟁상황평가 + IR 회선매출 대리지표 + 2025 추정)
@@ -585,7 +586,7 @@ function leasedLine() {
   el.innerHTML = `<table class="wrap"><thead><tr><th class="l">${yK} (KISDI)</th><th>전체 매출</th><th>점유</th><th>국내 매출·회선</th><th>인터넷전용 매출·회선</th><th>국제 매출·회선</th></tr></thead><tbody>
     <tr><td class="l"><b>시장 합계</b></td><td><b>${nf(tot, 1)}</b></td><td class="${sgn(tot / t0 - 1)}">${pct((tot / t0 - 1) * 100, 1)}</td>${SEGS.map(s => `<td>${nf(segTot(s), 1)}</td>`).join('')}</tr>
     ${ROWS.map(([c, full]) => { const rt = g('kisdi_company', full, '전체', 'revenue_total', String(yK)); return `<tr><td class="l">${esc(c)}</td><td>${fs(rt)}</td><td>${rt ? nf(rt / tot * 100, 1) + '%' : '—'}</td>${SEGS.map(s => `<td>${fs(sh(c, s, 'rev_share'))}% · ${fs(sh(c, s, 'circuit_share'))}%</td>`).join('').replace(/—%/g, '—')}</tr>`; }).join('')}</tbody></table>
-    <div class="sub" style="margin-top:6px">(F) 십억원 · 구간 칸은 매출 점유 · 회선 수 점유 · KT는 2Mbps 이하 저·중속 회선이 많아 회선 점유가 매출 점유보다 높음 · 인터넷전용만 +1.4% 성장(${yK}) · 국제는 해외 사업자 미집계로 국내사 점유 과대 · ${yK - 1} 합계는 전년비 역산 [계산]</div>`;
+    <div class="sub" style="margin-top:6px">(F) 십억원 · 구간 칸은 매출 점유 · 회선 수 점유 · KT는 2Mbps 이하 저·중속 회선이 많아 회선 점유가 매출 점유보다 높음 · 인터넷전용만 +1.4% 성장(${yK}) · 국제는 해외 사업자 미집계로 국내사 점유 과대 · ${yK - 1} 합계도 같은 보고서 표 원문 값 · 연도별 변화는 아래</div>`;
   // 2) 회선매출 대리지표 (IR) — 연간·반기 YoY
   const PX = [...new Set(L.filter(r => r.series === 'proxy').map(r => r.company))];
   const pv = (co, per) => g('proxy', co, '회선 대리지표', 'revenue', per);
@@ -601,6 +602,87 @@ function leasedLine() {
     <div class="sub" style="margin-top:6px">(추정) ${esc(enote)} · KT 대리지표에는 Kornet·VPN, LGU+ 기업회선에는 인터넷 상품이 섞여 있어 성장률이 실제보다 높게 나옴(2024: 대리지표 +1.5% vs KISDI −0.7%) · SKB는 FY24 DC 제외 값 [미확보] → 0% 가정 · (O) 2026 상반기 대리지표는 0% 안팎(SKB 역성장) → 반등 신호 없음, 성장은 DC·AIDC 매출에서 발생 · ${yK + 1} 확정치는 KISDI 2026년도 평가(2026-12-31 전후 예정)로 교체</div>`;
 }
 
+// 전용회선 연도별 변화 — manual/leased_line_hist.csv (KISDI 경쟁상황평가 10개년 추이표 · 그림 판독 · 계산)
+const LLH = {from: 2020, mk: '전체'};
+function leasedHist() {
+  const H = S.data.manual.leased_line_hist || [], el = $('#ll-hist');
+  if (!el) return;
+  if (!H.length) { el.innerHTML = '<div class="empty">manual/leased_line_hist.csv 없음</div>'; return; }
+  const ix = {}; H.forEach(r => { if (r.value !== '' && !isNaN(+r.value)) ix[[r.year, r.market, r.company, r.metric].join('|')] = +r.value; });
+  const g = (y, mk, co, met) => { const v = ix[[y, mk, co, met].join('|')]; return v == null ? null : v; };
+  const yrs = H.filter(r => r.metric === 'revenue').map(r => +r.year), yMax = Math.max(...yrs), yMin = Math.min(...yrs);
+  const Y = []; for (let y = Math.max(LLH.from, yMin); y <= yMax; y++) Y.push(y);
+  const y0 = Y[0], y1 = Y.at(-1), n = y1 - y0, mk = LLH.mk;
+  const cagr = (a, b) => a > 0 && b > 0 && n > 0 ? (Math.pow(b / a, 1 / n) - 1) * 100 : null;
+  const f1 = v => v == null ? '—' : nf(v, 1);
+  const chg = (v, d = 1, u = '%') => v == null || !isFinite(v) ? '<td>—</td>' : `<td class="${sgn(v)}">${(v > 0 ? '+' : '') + v.toFixed(d) + u}</td>`;
+  const th = Y.map(y => `<th>${y}</th>`).join('');
+  const dx = Y.map(y => y + '-12-31'), yy = s => String(s).slice(0, 4);
+  // 1) 서비스별 매출·회선
+  const SV = ['시내·외', '기타', '인터넷', '국제'], rv = (y, k) => g(y, '서비스별', k, 'revenue'), cv = (y, k) => g(y, '서비스별', k, 'circuits');
+  const tot = y => rv(y, '합계');
+  const svRow = (k, lab, bold) => `<tr><td class="l">${bold ? '<b>' + lab + '</b>' : lab}</td>${Y.map(y => `<td>${bold ? '<b>' + f1(rv(y, k)) + '</b>' : f1(rv(y, k))}</td>`).join('')}${chg(cagr(rv(y0, k), rv(y1, k)))}<td>${f1(rv(y0, k) / tot(y0) * 100)} → ${f1(rv(y1, k) / tot(y1) * 100)}</td></tr>`;
+  const exKT = y => tot(y) - (g(y, '인터넷', 'KT', 'revenue') || 0);
+  const cRow = (k, lab) => `<tr><td class="l">${lab}</td>${Y.map(y => `<td>${nf(cv(y, k) / 1000, 1)}</td>`).join('')}${chg(cagr(cv(y0, k), cv(y1, k)))}<td>${nf(rv(y0, k) * 1e3 / cv(y0, k), 2)} → ${nf(rv(y1, k) * 1e3 / cv(y1, k), 2)}</td></tr>`;
+  // 2) 시장별 사업자
+  const MK = ['전체', '국내', '인터넷', '국제'], MKL = {전체: '전체', 국내: '국내(시내·시외·기타)', 인터넷: '인터넷전용', 국제: '국제'};
+  const cos = [...new Set(H.filter(r => r.market === mk && r.metric === 'revenue').map(r => r.company))];
+  const isSub = c => ['데이콤크로싱', 'LG헬로', 'SKB', 'SKT', 'SK텔링크'].includes(c) || (c === 'LGU+' && mk !== '국내');
+  const mt = y => g(y, mk, '합계', 'revenue');
+  const shr = (y, c) => { const v = g(y, mk, c, 'revenue'), t = mt(y); return v == null || !t ? null : v / t * 100; };
+  const coRow = c => { const a = g(y0, mk, c, 'revenue'), b = g(y1, mk, c, 'revenue'), sa = shr(y0, c), sb = shr(y1, c), s = isSub(c), T = c === '합계';
+    return `<tr${s ? ' style="color:var(--muted)"' : ''}><td class="l">${s ? '└ ' : ''}${T ? '<b>시장 합계</b>' : esc(c)}</td>${Y.map(y => `<td>${T ? '<b>' + f1(g(y, mk, c, 'revenue')) + '</b>' : f1(g(y, mk, c, 'revenue'))}</td>`).join('')}${chg(cagr(a, b))}<td>${T ? '100' : f1(sa)} → ${T ? '100' : f1(sb)}</td>${T ? '<td>—</td>' : chg(sa != null && sb != null ? sb - sa : null, 1, '%p')}</tr>`; };
+  const top = cos.filter(c => !isSub(c) && c !== '합계');
+  const lead = top.filter(c => ['KT', 'LG군', 'LGU+', 'SK군', '삼성SDS'].includes(c));
+  // 회선 수 점유 (그림 판독)
+  const cc = [...new Set(H.filter(r => r.market === mk && r.metric === 'circuit_share' && +r.year >= y0).map(r => r.company))];
+  const ccT = cc.length ? `<table class="wrap"><thead><tr><th class="l">회선 수 점유 (%)</th>${th}<th>변화</th></tr></thead><tbody>${cc.map(c => { const a = g(y0, mk, c, 'circuit_share'), b = g(y1, mk, c, 'circuit_share'); return `<tr><td class="l">${esc(c)}</td>${Y.map(y => `<td>${f1(g(y, mk, c, 'circuit_share'))}</td>`).join('')}${chg(a != null && b != null ? b - a : null, 1, '%p')}</tr>`; }).join('')}</tbody></table>
+    <div class="sub" style="margin-top:4px">(F·그림 판독) 보고서 막대 그래프 라벨을 읽은 값${mk === '국제' ? ' · 국제는 전체 약 1,400회선이라 한두 건 계약에도 크게 변동 · 데이콤크로싱 2021년부터 제외' : mk === '국내' ? ' · KT는 2Mbps 이하 저·중속 회선이 많아 회선 점유가 매출 점유보다 높음(2024 저·중속 비중 30.1%)' : ' · LG헬로는 2019년부터 LG군에 포함'}</div>` : '<div class="sub">전체 시장 기준 회선 수 점유율은 보고서에 없음 → 국내·인터넷·국제를 선택</div>';
+  // 영업이익 (2020~)
+  const OPY = Y.filter(y => g(y, '국내', 'KT', 'op_profit') != null), OPC = ['KT', 'LGU+', 'SKB'];
+  const opv = (y, c, m) => mk === '전체' ? ['국내', '인터넷', '국제'].reduce((t, k) => t + (g(y, k, c, m) || 0), 0) : g(y, mk, c, m);
+  const opT = OPY.length ? `<table class="wrap"><thead><tr><th class="l">영업이익 (십억원)</th>${OPY.map(y => `<th>${y}</th>`).join('')}<th>${OPY.at(-1)} 이익률</th></tr></thead><tbody>${OPC.map(c => `<tr><td class="l">${c} 영업수익</td>${OPY.map(y => `<td>${f1(opv(y, c, 'op_revenue'))}</td>`).join('')}<td></td></tr><tr><td class="l"><b>${c} 영업이익</b></td>${OPY.map(y => { const v = opv(y, c, 'op_profit'); return `<td class="${sgn(v)}"><b>${f1(v)}</b></td>`; }).join('')}${chg(opv(OPY.at(-1), c, 'op_profit') / opv(OPY.at(-1), c, 'op_revenue') * 100)}</tr>`).join('')}</tbody></table>
+    <div class="sub" style="margin-top:4px">(F) 사업자 영업보고서(회계분리) 기준${mk === '전체' ? ' · 전체는 국내+인터넷+국제 합산 [계산]' : ''} · 이익률은 [계산] · (O) 공통비 배부 방식이 사업자마다 달라 수준 비교보다 방향을 볼 것 · 보고서에 2020년부터만 수록</div>` : '';
+  // 3) 집중도
+  const hh = k => Y.map(y => g(y, k, '시장', 'hhi'));
+  const rank = (y, k) => H.filter(r => +r.year === y && r.market === k && r.metric === 'rev_share').map(r => [r.company, +r.value]).sort((a, b) => b[1] - a[1]);
+  const conT = MK.map(k => { const r0 = rank(y0, k), r1 = rank(y1, k), t3 = r => r.slice(0, 3).reduce((t, a) => t + a[1], 0);
+    return `<tr><td class="l">${MKL[k]}</td><td>${esc(r0[0][0])} ${f1(r0[0][1])} → ${esc(r1[0][0])} ${f1(r1[0][1])}</td><td>${f1(r0[0][1] - r0[1][1])} → ${f1(r1[0][1] - r1[1][1])}</td><td>${f1(t3(r0))} → ${f1(t3(r1))}</td><td>${nf(g(y0, k, '시장', 'hhi'), 0)} → ${nf(g(y1, k, '시장', 'hhi'), 0)}</td>${chg(g(y1, k, '시장', 'hhi') - g(y0, k, '시장', 'hhi'), 0, '')}</tr>`; }).join('');
+  // 4) 구조 변화·평가 결과
+  const TX = H.filter(r => r.kind === 'text'), br = TX.filter(r => r.metric === 'break').sort((a, b) => a.year - b.year), vd = TX.filter(r => r.metric === 'verdict' && !r.company.startsWith('[미확보]')), miss = TX.filter(r => r.company.startsWith('[미확보]'));
+  const kt0 = g(y0, '전체', 'KT', 'revenue') / tot(y0) * 100, kt1 = g(y1, '전체', 'KT', 'revenue') / tot(y1) * 100;
+  el.innerHTML = `<h3 style="margin:18px 0 2px">연도별 변화 — KISDI 경쟁상황평가 (${y0}~${y1})</h3>
+    <div class="sub">십억원(원문 억원 ÷ 10) · KISDI 통신시장 경쟁상황 평가(2025년도)의 10개년 추이표를 사용 — 과거 연도판을 따로 받지 않아도 같은 기준(사업자군·수정치 반영)으로 이어짐 · manual/leased_line_hist.csv
+      <span class="seg" style="margin-left:8px">${[2020, yMin].map(f => `<button data-llf="${f}" class="${LLH.from === f ? 'on' : ''}">${f}~${yMax}</button>`).join('')}</span></div>
+    <div class="kpis" style="margin-top:8px">
+      <div class="kpi"><div class="lab">시장 매출 ${y0} → ${y1}</div><div class="val" style="font-size:19px">${f1(tot(y0))} → ${f1(tot(y1))}</div><div class="chg">연평균 ${pct(cagr(tot(y0), tot(y1)))} · ${y1} 전년비 ${pct((tot(y1) / tot(y1 - 1) - 1) * 100)}</div></div>
+      <div class="kpi"><div class="lab">KT 인터넷전용 제외 시 [계산]</div><div class="val" style="font-size:19px">${f1(exKT(y0))} → ${f1(exKT(y1))}</div><div class="chg">연평균 ${pct(cagr(exKT(y0), exKT(y1)))} · 2022년 KT클라우드 분사 효과 제거</div></div>
+      <div class="kpi"><div class="lab">인터넷전용 비중</div><div class="val" style="font-size:19px">${f1(rv(y0, '인터넷') / tot(y0) * 100)}% → ${f1(rv(y1, '인터넷') / tot(y1) * 100)}%</div><div class="chg">국제 ${f1(rv(y0, '국제') / tot(y0) * 100)}% → ${f1(rv(y1, '국제') / tot(y1) * 100)}% · 시내·외 ${f1(rv(y0, '시내·외') / tot(y0) * 100)}% → ${f1(rv(y1, '시내·외') / tot(y1) * 100)}%</div></div>
+      <div class="kpi"><div class="lab">KT 전체 매출 점유 [계산]</div><div class="val" style="font-size:19px">${f1(kt0)}% → ${f1(kt1)}%</div><div class="chg">${(kt1 - kt0 > 0 ? '+' : '') + (kt1 - kt0).toFixed(1)}%p · 총 회선 ${nf(cv(y0, '합계') / 1000, 1)} → ${nf(cv(y1, '합계') / 1000, 1)}천</div></div></div>
+    <div class="grid2" style="margin-top:10px;grid-template-columns:1fr 1.4fr"><div><div class="sub"><b>서비스별 매출</b> (십억원)</div><div id="c-llh1"></div></div>
+      <div style="overflow:auto"><table class="wrap"><thead><tr><th class="l">서비스별 매출</th>${th}<th>연평균</th><th>비중 %</th></tr></thead><tbody>${svRow('시내·외', '시내·외')}${svRow('기타', '기타(국가망 등)')}${svRow('국내 소계', '국내 소계')}${svRow('인터넷', '인터넷전용')}${svRow('국제', '국제')}${svRow('합계', '합계', 1)}
+        <tr><td class="l">전년비</td>${Y.map(y => chg(tot(y - 1) ? (tot(y) / tot(y - 1) - 1) * 100 : null)).join('')}<td></td><td></td></tr></tbody></table>
+        <table class="wrap" style="margin-top:8px"><thead><tr><th class="l">회선 수 (천 회선, 연말)</th>${th}<th>연평균</th><th>회선당 매출 (백만원)</th></tr></thead><tbody>${cRow('국내 소계', '국내')}${cRow('인터넷', '인터넷전용')}${cRow('국제', '국제')}${cRow('합계', '<b>합계</b>')}</tbody></table>
+        <div class="sub" style="margin-top:4px">(F) 표 Ⅰ-Ⅳ-1-2·1-3 · 회선당 매출은 매출 ÷ 연말 회선 수 [계산] · 국제는 회선 수가 약 1,400개로 적고 대용량이라 회선당 매출이 큼</div></div></div>
+    <div style="margin-top:14px"><span class="sub"><b>사업자별 추이</b> · 시장 선택 </span><span class="seg">${MK.map(k => `<button data-llm="${k}" class="${mk === k ? 'on' : ''}">${MKL[k]}</button>`).join('')}</span></div>
+    <div class="grid2" style="margin-top:8px;grid-template-columns:1fr 1.4fr"><div><div class="sub"><b>${MKL[mk]} 매출 점유율</b> (%, 매출 ÷ 시장 합계 [계산])</div><div id="c-llh2"></div></div>
+      <div style="overflow:auto"><table class="wrap"><thead><tr><th class="l">${MKL[mk]} 매출</th>${th}<th>연평균</th><th>점유 %</th><th>변화</th></tr></thead><tbody>${cos.map(coRow).join('')}</tbody></table>
+        <div class="sub" style="margin-top:4px">(F) 사업자 영업보고서 기준 표 Ⅰ-Ⅳ-2-2~2-5 · 점유는 [계산] · 회색은 사업자군 내 개별 회사</div></div></div>
+    <div class="grid2" style="margin-top:10px"><div style="overflow:auto">${ccT}</div><div style="overflow:auto">${opT}</div></div>
+    <div class="grid2" style="margin-top:14px;grid-template-columns:1fr 1.4fr"><div><div class="sub"><b>시장 집중도 HHI</b> (사업자군 매출 기준)</div><div id="c-llh3"></div></div>
+      <div style="overflow:auto"><table class="wrap"><thead><tr><th class="l">집중도 ${y0} → ${y1}</th><th>1위 점유 %</th><th>1~2위 격차 %p</th><th>상위 3사 %</th><th>HHI</th><th>HHI 변화</th></tr></thead><tbody>${conT}</tbody></table>
+        <div class="sub" style="margin-top:4px">[계산] 표의 매출에서 산출 · HHI는 보고서 그림 Ⅰ-Ⅳ-2-18 라벨과 ±5 이내 일치 · ${y1} 보고서 명시값: 국내 ${nf(g(y1, '국내', '시장', 'hhi_stated'), 0)} · 국제 ${nf(g(y1, '국제', '시장', 'hhi_stated'), 0)} · 인터넷 ${nf(g(y1, '인터넷', '시장', 'hhi_stated'), 0)}</div>
+        <table class="wrap" style="margin-top:8px"><thead><tr><th class="l">연도</th><th class="l">시장</th><th class="l">통계 기준이 바뀐 지점 (전년과 직접 비교 주의)</th><th class="l">영향</th></tr></thead><tbody>${br.filter(r => +r.year >= Math.min(y0, 2019)).map(r => `<tr><td class="l">${r.year}</td><td class="l">${esc(MKL[r.market] || r.market)}</td><td class="l">${esc(r.company)}</td><td class="l">${esc(r.note)}</td></tr>`).join('')}</tbody></table></div></div>
+    <div class="note" style="margin-top:10px">(F) ${y1}년 평가 결과 — ${vd.map(r => `${esc(MKL[r.market])}: ${esc(r.company)}(${esc(r.note)})`).join(' · ')}<br>
+      (O) ${y0}~${y1}년 시장 성장의 상당 부분은 수요 증가가 아니라 통계 편입이다 — 2020년 삼성SDS 국제, 2021년 SK 국제 재분류, 2022년 KT클라우드 분사. 이를 감안하면 실질 성장은 표면 수치보다 낮고, 2024년에는 인터넷전용만 늘고(+1.4%) 시내·외와 국제가 줄어 전체가 역성장했다. 영업이익은 국내(KT·LGU+)와 인터넷전용(KT·SKB)에서 나오고, 국제는 KT를 빼면 적자이며 LGU+ 인터넷전용과 SKB 국내도 적자다.<br>
+      ${miss.length ? `[미확보] ${+miss[0].year + 1}~${+miss.at(-1).year + 1}년도판(${miss[0].year}~${miss.at(-1).year}년 데이터)의 연도별 판정 문구 — 수치는 위 10개년 표로 채웠으나, 당시 보고서 원문은 KISDI 누리집 보안문자 때문에 자동으로 받지 못함` : ''}</div>`;
+  barChart($('#c-llh1'), {x: Y.map(String), stacked: true, yfmt: v => nf(v, 0), height: 250, series: SV.map((k, i) => ({name: k === '인터넷' ? '인터넷전용' : k, color: col(i), values: Y.map(y => rv(y, k))}))});
+  lineChart($('#c-llh2'), {x: dx, xfmt: yy, yfmt: v => nf(v, 0) + '%', height: 250, series: lead.map((c, i) => ({name: c, color: col(i), values: Y.map(y => shr(y, c))}))});
+  lineChart($('#c-llh3'), {x: dx, xfmt: yy, yfmt: v => nf(v, 0), height: 250, series: MK.map((k, i) => ({name: MKL[k].replace('(시내·시외·기타)', ''), color: col(i), values: hh(k)}))});
+  el.querySelectorAll('[data-llf]').forEach(b => b.onclick = () => { LLH.from = +b.dataset.llf; leasedHist(); });
+  el.querySelectorAll('[data-llm]').forEach(b => b.onclick = () => { LLH.mk = b.dataset.llm; leasedHist(); });
+}
+
 function wiredHTML() { return `  <h2>유선망 — capex·백본 비중 · 트래픽 전망 · 접속수익</h2>
   <div class="sub" style="margin:-4px 0 8px">십억원 · DART 사업보고서·KT IR·KISDI·과기정통부 고시 · 상세: 통신서비스/국내유선망_capex_트래픽_접속수익_261116 (노트·데이터북)</div>
   <div class="grid2">${card('KT 별도 capex 구성', '2012~20 가입자망·백본·B2B·기타(IR) · 2021~ 합계만 공시', '<div id="c-wcapex"></div>')}${card('백본 capex 비중', 'KT 통신인프라(전송·선로·전원)=IR Backbone · 2025 사업자별은 (추정)', '<div id="t-wbb" style="overflow:auto"></div>')}</div>
@@ -614,7 +696,8 @@ function wiredHTML() { return `  <h2>유선망 — capex·백본 비중 · 트�
   <div id="t-wice" style="overflow:auto;margin-top:10px"></div></section>
   <section class="card" style="margin-top:12px"><h3>전용회선 시장 — KISDI 경쟁상황평가 · 회선매출 대리지표 · 2025 추정</h3><div class="sub">십억원 · KISDI 통신시장 경쟁상황 평가(2025년도, 2024년 데이터, 2025-12-31 발간) · 3사 IR 회선매출 · manual/leased_line.csv · <a href="https://www.kisdi.re.kr/report/view.do?key=m2101113024770&masterId=3934580&arrMasterId=3934580&artId=1941956" target="_blank" rel="noopener">KISDI 원문 페이지</a></div>
   <div class="grid2" style="margin-top:8px;grid-template-columns:1fr 1.35fr"><div id="c-ll1"></div><div id="t-ll1" style="overflow:auto"></div></div>
-  <div id="t-ll2" style="overflow:auto;margin-top:10px"></div></section>`; }
+  <div id="t-ll2" style="overflow:auto;margin-top:10px"></div>
+  <div id="ll-hist"></div></section>`; }
 
 // DC 투자자(FI)·파트너 지도 — manual/dc_investors.csv(지방언론·딜 보도) · manual/dc_yields.csv
 const FIT = {FI_foreign: ['해외 FI', '--s7'], FI_domestic: ['국내 FI', '--s1'], lender: ['대주·PF', '--s4'], LP: ['LP(연기금·공제회)', '--s6'], SI: ['SI·개발사', '--s2'], tenant: ['테넌트', '--s5'], public_corp: ['공기업', '--s3'], local_gov: ['지자체', null], land_seller: ['토지 매도', null], construction: ['건설사', null], other: ['기타', null], public: ['공공', '--s3']};
@@ -1400,12 +1483,41 @@ function renderAppendix(v) {
   renderData($('#appx-ops'));
 }
 
+// LLM 토큰 단가 지수 — manual/token_price.csv (제공사 공개값·보도 인용) + 블룸버그 내보내기(SDLLMTK, 내부용)
+function tokenPrice() {
+  const el = $('#t-tokpx'); if (!el) return;
+  const SRC = S.data.manual.token_price_sources || [], BB = (S.data.computeidx || {}).bloomberg || {};
+  const NAME = {SDLLMTK: 'SDLLMTK 혼합(오픈+독점)', SDLLMCS: 'SDLLMCS 독점 모델', RAMP_EFFECTIVE: 'Ramp 기업 실효 단가'};
+  let R = (S.data.manual.token_price || []).filter(r => r.date && r.value !== '' && !isNaN(+r.value)).map(r => ({...r, value: +r.value}));
+  const bbT = Object.keys(BB).filter(t => /LLM/.test(t));
+  bbT.forEach(t => { const pts = Object.entries(BB[t]); if (pts.length) { R = R.filter(r => r.index !== t); pts.forEach(([d, v]) => R.push({date: d, index: t, basket: '블룸버그 터미널', value: v, unit: 'USD/1M tokens', basis: '블룸버그 BDH(PX_LAST) · 내부용', source_title: 'Bloomberg Terminal', url: '', confidence: 'H', note: ''})); } });
+  if (!R.length) { el.innerHTML = '<div class="empty">manual/token_price.csv 없음</div>'; return; }
+  const ORD = ['SDLLMTK', 'SDLLMCS', 'RAMP_EFFECTIVE'], IDX = [...new Set(R.map(r => r.index))].sort((a, b) => (ORD.indexOf(a) + 1 || 9) - (ORD.indexOf(b) + 1 || 9)), by = i => R.filter(r => r.index === i).sort((a, b) => a.date.localeCompare(b.date));
+  const T = d => Date.parse(d), xs = [...new Set(R.map(r => r.date))].sort();
+  const ser = pts => xs.map(d => { const x = T(d), j = pts.findIndex(p => T(p.date) >= x); if (j < 0) return null; if (pts[j].date === d) return pts[j].value; if (j === 0) return null; const a = pts[j - 1], b = pts[j]; return a.value + (b.value - a.value) * (x - T(a.date)) / (T(b.date) - T(a.date)); });
+  lineChart($('#c-tokpx'), {x: xs, yfmt: v => '$' + nf(v, 2), height: 260, zero: true, series: IDX.map((i, k) => ({name: NAME[i] || i, color: col(k), values: ser(by(i))}))});
+  const kp = i => { const p = by(i), last = p.at(-1), hi = p.reduce((a, b) => b.value > a.value ? b : a), prev = [...p].reverse().find(q => T(last.date) - T(q.date) >= 7 * 864e5); return {last, hi, prev}; };
+  const cards = IDX.map(i => { const q = kp(i), wk = q.prev && T(q.last.date) - T(q.prev.date) <= 8 * 864e5, dp = q.prev ? (q.last.value / q.prev.value - 1) * 100 : null, dh = (q.last.value / q.hi.value - 1) * 100;
+    const a = dp == null ? '' : (wk ? '7일 ' : '직전 관측(' + q.prev.date.slice(5) + ') 대비 ') + '<span class="' + sgn(dp) + '">' + pct(dp) + '</span>';
+    const b = q.hi.date !== q.last.date ? ' · 기록상 고점(' + q.hi.date.slice(2, 7) + ' $' + nf(q.hi.value, 2) + ') 대비 <span class="' + sgn(dh) + '">' + pct(dh, 0) + '</span>' : ' · 기록상 고점';
+    return '<div class="kpi" style="min-height:96px"><div class="lab">' + esc(NAME[i] || i) + '</div><div class="val" style="font-size:20px">$' + nf(q.last.value, 2) + '</div><div class="chg">' + q.last.date + ' · ' + a + b + '</div></div>'; }).join('');
+  const live = bbT.some(t => Object.keys(BB[t]).length);
+  $('#k-tokpx').innerHTML = cards + '<div class="kpi" style="min-height:96px"><div class="lab">추적 경로</div><div class="val" style="font-size:15px;letter-spacing:0">블룸버그 있음 · 인베스팅닷컴 없음</div><div class="chg">블룸버그 티커 SDLLMTK(Silicon Data) · ' + (live ? '터미널 내보내기 반영 중' : '터미널 값 미반영 → 공개 페이지·보도 인용치로 표시') + '</div></div>';
+  const rec = [...R].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 10);
+  el.innerHTML = '<table class="wrap"><thead><tr><th class="l">일자</th><th class="l">지수</th><th>USD/100만 토큰</th><th class="l">기준</th><th class="l">출처</th><th class="l">신뢰</th></tr></thead><tbody>'
+    + rec.map(r => '<tr><td class="l">' + r.date + '</td><td class="l">' + esc(NAME[r.index] || r.index) + '</td><td><b>' + nf(r.value, 2) + '</b></td><td class="l">' + esc(r.basis) + (r.note ? ' · <span style="color:var(--muted)">' + esc(r.note) + '</span>' : '') + '</td><td class="l">' + (r.url ? esc(r.source_title) + srcLink(r.url) : esc(r.source_title)) + '</td><td class="l">' + esc(r.confidence) + '</td></tr>').join('')
+    + '</tbody></table><div class="sub" style="margin-top:4px">최근 10건 · 전체 ' + R.length + '건(manual/token_price.csv) · 신뢰 H=제공사 원문 직접 확인, M=2차 인용, L=단일 출처 (추정) · 그래프는 관측점 사이를 직선으로 이은 것이라 중간 구간의 급등락은 보이지 않음</div>';
+  $('#t-toksrc').innerHTML = !SRC.length ? '' : '<details style="margin-top:8px"><summary class="sub" style="cursor:pointer"><b>토큰 단가를 추적하는 곳 ' + SRC.length + '개</b> — 어디서 볼 수 있나 · 접근 방법</summary><table class="wrap" style="margin-top:6px"><thead><tr><th class="l">지수·자료</th><th class="l">제공</th><th class="l">조회 위치 · 티커</th><th class="l">대상</th><th class="l">주기·시작</th><th class="l">접근</th><th class="l">비고</th></tr></thead><tbody>'
+    + SRC.map(r => '<tr><td class="l">' + esc(r.index) + srcLink(r.url) + '</td><td class="l">' + esc(r.provider) + '</td><td class="l">' + esc(r.where) + '<br><b>' + esc(r.ticker) + '</b></td><td class="l">' + esc(r.coverage) + '</td><td class="l">' + esc(r.frequency) + '<br>' + esc(r.history_from) + '</td><td class="l">' + esc(r.access) + '<br><span style="color:var(--muted)">자동: ' + esc(r.automatable) + '</span></td><td class="l">' + esc(r.note) + '</td></tr>').join('')
+    + '</tbody></table></details>';
+}
+
 // GPU 컴퓨팅 가격 지수 — 자동(GetDeploying CC BY·Akash) + 수동(보도 인용 지수)
 function computeIdx() {
   const C = S.data.computeidx || {}, auto = [];
   Object.entries(C.getdeploying || {}).forEach(([g, v]) => Object.entries(v.points || {}).forEach(([d, x]) => auto.push({date: d, index: 'GetDeploying 온디맨드', gpu: g, value: x, basis: `온디맨드 정가 · 제공사 중앙값의 중앙값 · ${(v.providers || {})[d] || '?'}개사`, source_title: 'GetDeploying (CC BY 4.0)', url: 'https://getdeploying.com/gpus', confidence: 'M', auto: 1})));
   const bgG = t => /B200/.test(t) ? 'B200' : /H200/.test(t) ? 'H200' : /A100/.test(t) ? 'A100' : /B300/.test(t) ? 'B300' : 'H100';
-  Object.entries(C.bloomberg || {}).forEach(([t, pts]) => Object.entries(pts).forEach(([d, x]) => auto.push({date: d, index: `Bloomberg ${t}`, gpu: bgG(t), value: x, basis: '블룸버그 터미널 BDH(PX_LAST) · 내부용', source_title: 'Bloomberg Terminal', url: '', confidence: 'H', auto: 1})));
+  Object.entries(C.bloomberg || {}).filter(([t]) => !/LLM/.test(t)).forEach(([t, pts]) => Object.entries(pts).forEach(([d, x]) => auto.push({date: d, index: `Bloomberg ${t}`, gpu: bgG(t), value: x, basis: '블룸버그 터미널 BDH(PX_LAST) · 내부용', source_title: 'Bloomberg Terminal', url: '', confidence: 'H', auto: 1})));
   Object.entries(C.akash || {}).forEach(([g, v]) => Object.entries(v.points || {}).forEach(([d, x]) => auto.push({date: d, index: 'Akash 호가', gpu: g, value: x, basis: '탈중앙 마켓 공급자 호가 가중평균 · 표본 얇음', source_title: 'Akash Console API', url: 'https://akash.network/pricing/gpus/', confidence: 'L', auto: 1})));
   const R = [...auto, ...(S.data.manual.compute_price || []).filter(r => r.date && r.value !== '' && !isNaN(+r.value))].map(r => ({...r, value: +r.value})), SRC = S.data.manual.compute_idx_sources || [];
   if (!R.length) { $('#t-gpuidx').innerHTML = '<div class="empty">GPU 가격 데이터 없음</div>'; return; }
@@ -1606,6 +1718,12 @@ function aidcInvest() {
     <div class="grid2" style="margin-top:6px;grid-template-columns:1fr 1.25fr"><div id="c-cloudgpu"></div><div id="t-cloudgpu" style="overflow:auto"></div></div>
     <div class="sub" id="n-cloudgpu" style="margin-top:4px"></div>
     <details class="more"><summary>지수 목록 · 접근 조건 · 약관</summary><div id="t-gpusrc" style="overflow:auto;margin-top:8px"></div></details></section>
+  <section class="card" style="margin-top:12px"><h3>LLM 토큰 단가 지수 (USD/100만 토큰)</h3><div class="sub">토큰 단가를 지수로 추적하는 곳: <b>블룸버그 터미널에 Silicon Data 지수(SDLLMTK)</b>가 있고, 인베스팅닷컴에는 없음(2026-12-24 확인) · 사용량 가중 평균 단가라서 가격 인하뿐 아니라 어떤 모델을 많이 쓰는지(믹스)에 따라 움직임 · manual/token_price.csv · 터미널에서 manual/bloomberg_gpu.xlsx를 새로고침하면 일별 값으로 대체됨</div>
+    <div class="kpis" id="k-tokpx" style="margin-top:8px"></div>
+    <div class="grid2" style="margin-top:10px;grid-template-columns:1fr 1.35fr"><div><div class="sub"><b>지수별 추이</b> (관측점 사이 선형 보간)</div><div id="c-tokpx"></div></div><div id="t-tokpx" style="overflow:auto"></div></div>
+    <div class="note" style="margin-top:8px">(F) 혼합 지수 SDLLMTK는 2026년 5월 고점(2.03~2.12, 추정) 이후 하락해 12월 22일 0.84로 8월 저점(0.97)을 밑돈다. 같은 기간 독점 모델 지수 SDLLMCS는 11월 12일 1.92 → 12월 12일 2.67(+39%)로 올랐고, Silicon Data는 상승분 대부분을 고가 신모델로의 사용 이동으로 설명한다(동일 모델 가격은 +6.6%). 기업이 실제 낸 단가(Ramp)는 3월 1.15 → 10월 0.52.<br>
+      (O) 세 계열은 정의가 다르다 — 정가(위 '토큰 수요 vs 효율'의 프런티어 정가 연 1.88배 하락), 사용량 가중 단가(SDLLMTK·SDLLMCS), 캐싱·할인 반영 실효 단가(Ramp). 혼합 지수 하락은 저가·오픈 모델로 물량이 옮겨간 결과일 수 있어 단가만으로 AIDC 수요를 판단하기 어렵다. GPU 임대가(위 지수)와 토큰 물량 증가율을 함께 봐야 하며, 토큰 단가가 내리는데 GPU 임대가가 버티면 물량 증가가 단가 하락을 흡수하고 있다는 뜻이다.</div>
+    <div id="t-toksrc" style="overflow:auto"></div></section>
   <section class="card" style="margin-top:12px"><h3>투자 체크리스트 (12개)</h3><div class="sub">값: 2Q26 또는 최신 · (F) 공시·2곳 이상 / (추정)·(추론)·(L) 표시 · MW당 매출은 코로·클라우드·GPU 매출이 섞여 산출하지 않음 · manual/aidc_checklist.csv · 원자료 aidc_kpi.csv</div>
     <div style="overflow:auto"><table class="wrap" style="table-layout:fixed;min-width:980px"><colgroup><col style="width:12%"><col style="width:14%"><col style="width:17%"><col style="width:17%"><col style="width:17%"><col style="width:17%"><col style="width:6%"></colgroup>
     <thead><tr><th class="l">지표</th><th class="l">왜 중요한가</th><th class="l">SKT</th><th class="l">KT</th><th class="l">LGU+</th><th class="l">시장·비교</th><th class="l">주기</th></tr></thead><tbody>
@@ -1621,6 +1739,7 @@ function aidcInvest() {
   safe('rent', dcRents, '#t-rent');
   safe('dcproxy', dcProxy, '#t-dcq');
   safe('gpuidx', computeIdx, '#t-gpuidx');
+  safe('tokpx', tokenPrice, '#t-tokpx');
   safe('cloudgpu', () => cloudGpu(), '#t-cloudgpu');
   $('#t-aidcval').innerHTML = `<table><thead><tr><th class="l">상장 DC</th><th>EV/EBITDA</th><th class="l">기준</th></tr></thead><tbody>${comps.map(r => `<tr><td class="l">${esc(r.company)}</td><td>${esc(r.value)}x</td><td class="l sub">${esc(r.period)} · ${esc(r.note.slice(0, 40))}</td></tr>`).join('')}</tbody></table>
     <table style="margin-top:8px"><thead><tr><th class="l">국내 거래</th><th>MW당(십억원)</th><th class="l">비고</th></tr></thead><tbody>${deals.map(r => `<tr><td class="l">${esc(r.company)} <span class="sub">${esc(r.period)}</span></td><td>${esc(r.value)}</td><td class="l sub">${esc({equity_value_per_mw: '지분가치/MW · ', ev_per_mw: 'EV/MW · '}[r.metric] || '')}${esc(r.basis.slice(0, 48))} · ${esc(r.confidence)}</td></tr>`).join('')}</tbody></table>`;
