@@ -1089,6 +1089,7 @@ function renderAidc(v) {
   <div class="grid2" style="margin-top:12px">${card('AI 칩 누적 설치 전력 (MW, 칩 TDP)', 'Epoch AI 추정 중앙값 · Nvidia·Google·AMD·Amazon · 2022년 이후 누적 · 호스트·냉각·PUE 제외 · CC-BY', '<div id="c-tokmw"></div>')}${card('토큰 단가 — 동일 성능 vs 실제 쓰이는 프런티어 (USD/1M 토큰, 로그)', '3:1 입출력 혼합 · 동일 성능(GPT-4 수준)은 연 5~40배 하락, 프런티어 정가는 연 약 1.9배 하락', '<div id="c-tokprice"></div>')}</div>
   <div class="grid2" style="margin-top:12px">${card('GPU 세대별 추론 처리량 (MLPerf, 토큰/s per GPU)', 'Llama2-70B 오프라인 · closed·available 최고치 · H100 → GB300 약 4배 · 같은 GB300도 소프트웨어로 +68%(DeepSeek-R1)', '<div id="c-tokmlperf"></div>')}${card('쿼리당 에너지·주요 발표', 'Wh/쿼리 · 기업 발표·IEA(차트 판독은 추정) · 벤더 주장은 (vendor claim)', '<div id="t-tokfacts" style="max-height:300px;overflow:auto"></div>')}</div>
   <div id="aidc-map"></div>
+  <div id="dc-ref"></div>
   <h2>DC 투자자(FI)·파트너 지도 — 지역별</h2>
   <div class="sub" style="margin:-4px 0 8px">지방언론(지역종합지)·딜 보도의 토지매입·투자협약·PF·지분투자 · 투자자 선택 시 해당 사업 강조 · 기대수익률·테넌트 계약 표 포함</div>
   <div class="filters" id="fi-ctl"></div>
@@ -1103,7 +1104,7 @@ function renderAidc(v) {
   <div style="overflow:auto"><table style="margin-top:6px"><thead><tr><th class="l">사업자</th><th class="l">사업장</th><th>용량(MW)</th><th class="l"></th><th class="l">기준</th><th class="l">상태</th><th class="l">가동</th><th class="l">테넌트·파트너</th><th class="l">비고</th><th class="l">신뢰도</th><th class="l">출처</th></tr></thead><tbody>
   ${A.map(a => `<tr><td class="l">${esc(a.company)}</td><td class="l">${esc(a.site)}</td><td>${nf(+a.capacity_mw)}</td><td class="l"><span class="cap" style="width:${Math.max(2, Math.log10(+a.capacity_mw || 1) / Math.log10(mx) * 120)}px;background:${a.status === '운영' ? col(2) : a.status === '건설' ? col(0) : a.status === '계획' ? col(3) : css('--muted')}"></span></td><td class="l">${esc(a.basis)}</td><td class="l">${esc(a.status)}</td><td class="l">${esc(a.cod)}</td><td class="l">${esc(a.tenant_partner)}</td><td class="l" style="white-space:normal;min-width:180px">${esc(a.note)}</td><td class="l">${esc(a.confidence)}</td><td class="l sub">${esc(a.source)} (${esc(a.as_of)})</td></tr>`).join('')}
   </tbody></table></div><div class="legend" style="margin-top:6px"><span><i class="box" style="background:${col(2)}"></i>운영</span><span><i class="box" style="background:${col(0)}"></i>건설</span><span><i class="box" style="background:${col(3)}"></i>계획</span><span><i class="box" style="background:${css('--muted')}"></i>목표</span></div></section>`;
-  safe('aiback', aiBackbone, '#t-ai'); safe('hcapex', hyperCapex, '#t-hcg'); safe('neo', neoCloud, '#t-neo'); fiMap().catch(e => { $('#fi-map').innerHTML = `<div class="empty">투자자 지도 오류: ${esc(e.message)}</div>`; }); safe('tokeff', tokEff, '#tok-kpi'); safe('aidcinv', aidcInvest, '#aidc-inv'); safe('aidcest', aidcEst, '#aidc-est');
+  safe('aiback', aiBackbone, '#t-ai'); safe('hcapex', hyperCapex, '#t-hcg'); safe('neo', neoCloud, '#t-neo'); fiMap().catch(e => { $('#fi-map').innerHTML = `<div class="empty">투자자 지도 오류: ${esc(e.message)}</div>`; }); safe('tokeff', tokEff, '#tok-kpi'); safe('aidcinv', aidcInvest, '#aidc-inv'); safe('aidcest', aidcEst, '#aidc-est'); safe('외부 참고 지도', dcMapRef, '#dc-ref');
   if (typeof renderDcMap === 'function') renderDcMap($('#aidc-map')).catch(e => { $('#aidc-map').innerHTML = `<div class="empty">지도 오류: ${esc(e.message)}</div>`; });
 }
 
@@ -1484,6 +1485,61 @@ function renderAppendix(v) {
 }
 
 // LLM 토큰 단가 지수 — manual/token_price.csv (제공사 공개값·보도 인용) + 블룸버그 내보내기(SDLLMTK, 내부용)
+// 외부 참고 지도 — 하나증권 이준호 「한국 데이터센터 지도」 연결 · 핵심 건 · 우리 표(dc_sites)와 대조
+const DCR = {grp: 'all'};
+function dcMapRef() {
+  const el = $('#dc-ref'); if (!el) return;
+  const R = S.data.manual.dc_map_ref || [], SM = S.data.manual.dc_map_ref_summary || [];
+  const sm = Object.fromEntries(SM.map(r => [r.key, r])), sv = k => sm[k]?.value || '';
+  const url = sv('url') || R[0]?.source_url || '';
+  if (!url) { el.innerHTML = '<div class="empty">manual/dc_map_ref_summary.csv 없음</div>'; return; }
+  const snap = SM[0]?.as_of || R[0]?.snapshot || '';
+  const link = `<a href="${esc(url)}" target="_blank" rel="noopener" style="display:inline-block;padding:7px 14px;border:1px solid ${css('--line')};border-radius:8px;font-weight:600;text-decoration:none">${esc(sv('title') || '한국 데이터센터 지도')} 열기 ↗</a>`;
+  const ST = ['운영', '건설', '계획', '미확인'], STL = {운영: '운영', 건설: '건설', 계획: '계획', 미확인: '조사 후보'}, STC = {운영: col(2), 건설: col(0), 계획: col(3), 미확인: css('--muted')};
+  const n = k => +sv(k) || 0, tot = n('total');
+  const ours = Object.fromEntries((S.data.manual.dc_sites || []).map(r => [r.id, r]));
+  const OST = {operating: '운영', under_construction: '건설', planned: '계획', mou: 'MOU', proposed: '제안'};
+  const matched = R.filter(r => r.our_id && ours[r.our_id]), miss = R.filter(r => !r.our_id);
+  const missCap = miss.filter(r => +r.mw && r.status !== '운영').sort((a, b) => +b.mw - +a.mw);
+  const missMW = missCap.reduce((s, r) => s + +r.mw, 0);
+  const telco = R.filter(r => r.telco === 'Y');
+  const badge = s => `<span style="display:inline-block;white-space:nowrap;padding:1px 7px;border-radius:9px;font-size:11px;color:#fff;background:${STC[s] || css('--muted')}">${esc(STL[s] || s)}</span>`;
+  // 지역
+  const REG = SM.filter(r => r.key.startsWith('region|')).map(r => ({name: r.label, v: r.value.split('/').map(Number)})).map(r => ({...r, sum: r.v.reduce((a, b) => a + b, 0)})).sort((a, b) => b.sum - a.sum);
+  const cap2 = REG.filter(r => /서울|경기|인천/.test(r.name)).reduce((s, r) => s + r.sum, 0);
+  // 차이 표: 대응되는 건 중 용량·상태가 우리 표와 다른 것
+  const diff = matched.map(r => { const o = ours[r.our_id], om = [o.mw, o.mw_target].filter(Boolean).map(Number), rm = +r.mw || null;
+    const capDiff = rm != null && !om.some(v => Math.abs(v - rm) < 0.6), stDiff = (OST[o.status] || o.status) !== r.status && !(r.status === '계획' && /MOU|제안/.test(OST[o.status] || '')), noCap = rm != null && !om.length;
+    return {r, o, capDiff: capDiff && !noCap, noCap, stDiff}; }).filter(d => d.capDiff || d.noCap || d.stDiff || d.r.note || d.r.verify).sort((a, b) => ['확인', '확인(보도)', '부분 확인', '차이 없음', '미확인', ''].indexOf(a.r.verify || '') - ['확인', '확인(보도)', '부분 확인', '차이 없음', '미확인', ''].indexOf(b.r.verify || ''));
+  const vc = k => diff.filter(d => (d.r.verify || '').startsWith(k)).length;
+  const vbadge = v => `<span style="display:inline-block;white-space:nowrap;padding:1px 7px;border-radius:9px;font-size:11px;border:1px solid ${/^확인/.test(v) ? col(2) : v === '부분 확인' ? col(3) : css('--muted')};color:${/^확인/.test(v) ? col(2) : v === '부분 확인' ? col(3) : css('--muted')}">${esc(v)}</span>`;
+  const fill = diff.filter(d => d.noCap).length;
+  const G = {all: '전체', KT: 'KT', SK: 'SK', LG: 'LG유플러스', etc: '기타'};
+  const gOf = r => { const t = [r.name, r.operator, r.developer].join(' '); return /kt cloud|KT/i.test(t) ? 'KT' : /SK/.test(t) ? 'SK' : /LG유플러스|LG Uplus|LG U\+/.test(t) ? 'LG' : 'etc'; };
+  const TL = telco.filter(r => DCR.grp === 'all' || gOf(r) === DCR.grp).sort((a, b) => ST.indexOf(a.status) - ST.indexOf(b.status) || (+b.mw || 0) - (+a.mw || 0));
+  const recent = [...R].filter(r => r.timing).sort((a, b) => b.checked_at.localeCompare(a.checked_at)).slice(0, 12);
+  const oCap = o => o.mw || o.mw_target ? `${o.mw ? nf(+o.mw, (String(+o.mw).split('.')[1] || '').length) : '—'}${o.mw_target && o.mw_target !== o.mw ? ' → ' + nf(+o.mw_target, 0) : ''}MW${o.capacity_basis && o.capacity_basis !== 'unknown' ? ' (' + ({grid: '수전', it: 'IT', mva: 'MVA'}[o.capacity_basis] || o.capacity_basis) + ')' : ''}` : '미공개';
+  el.innerHTML = `<h2>외부 참고 지도 — 하나증권 이준호 「한국 데이터센터 지도」</h2>
+  <div class="sub" style="margin:-4px 0 8px">${esc(sv('author'))} · ${esc(sv('site_updated'))} · 이 요약은 ${esc(snap)} 화면 기준 · 원본은 수시 갱신되므로 최신 값은 링크에서 확인</div>
+  <section class="card"><div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">${link}<div class="sub" style="flex:1;min-width:260px">위: 지도(기업·지역·상태로 검색) · 아래: 발표 연혁(발표일)과 최근 변경(기록 수정일) · 사이트 안에서 정정 요청 가능 · 접속량 한도를 넘으면 일시적으로 안 열릴 수 있음</div></div>
+  <div class="note" style="margin-top:8px"><b>참고용 2차 자료</b> — ${esc(sv('disclaimer'))} · 아래 수치는 공시·보도로 따로 확인하기 전까지 (F)로 쓰지 않는다.</div></section>
+  <div class="kpis" style="margin-top:12px;grid-template-columns:repeat(4,minmax(0,1fr))">
+    <div class="kpi"><div class="lab">전체 기록</div><div class="val">${nf(tot)}건</div><div class="chg">${ST.map(s => `${STL[s]} ${n('status|' + s)}`).join(' · ')}</div><div class="foot">${esc(sm.total?.note || '')}</div></div>
+    <div class="kpi"><div class="lab">용량 공개분 단순 합 [계산]</div><div class="val" style="font-size:20px">건설 ${nf(n('cap|건설'))} · 계획 ${nf(n('cap|계획'))}MW</div><div class="chg">운영 ${nf(n('cap|운영'))}MW(${esc((sm['cap|운영']?.note || '').split(' · ')[0])})</div><div class="foot">수전 위주이나 IT·기준 미구분 일부 포함 · 캠퍼스 단계 중복 가능 · 건설 ${esc((sm['cap|건설']?.note || '').split(' · ')[1] || '')}</div></div>
+    <div class="kpi"><div class="lab">수도권 비중 (기록 수)</div><div class="val">${tot ? nf(cap2 / tot * 100, 0) : '—'}%</div><div class="chg">서울·경기·인천 ${cap2}건 / ${tot}건</div><div class="foot">건설·계획은 ${REG.filter(r => /서울|경기|인천/.test(r.name)).reduce((s, r) => s + r.v[1] + r.v[2], 0)}건 / ${n('status|건설') + n('status|계획')}건</div></div>
+    <div class="kpi"><div class="lab">우리 지도와 대조 (옮긴 ${R.length}건)</div><div class="val" style="font-size:20px">일치 ${matched.length} · 없음 ${miss.length}건</div><div class="chg">우리 표에 없는 건설·계획 ${missCap.length}건 · ${nf(missMW)}MW</div><div class="foot">달랐던 ${diff.length}건은 원출처 대조 완료(아래 표) · 옮긴 범위 = 통신 3사 관련 ${telco.length}건 + 용량 공개 건설·계획·후보</div></div>
+  </div>
+  <div class="grid2" style="margin-top:12px;grid-template-columns:1fr 1.25fr">${card('지역별 기록 수 (상태별)', '전체 ' + tot + '건 · 시·군 대표 위치 기준', '<div id="c-dcref"></div>')}
+  ${card('우리 지도에 없는 건설·계획 (용량 공개분, MW 큰 순)', '추가 검토 후보 · 1차 출처 확인 후 dc_sites.csv에 반영 · 수전 기준', `<div style="max-height:300px;overflow:auto"><table class="wrap"><thead><tr><th class="l">시설</th><th class="l">지역</th><th class="l">상태</th><th>MW</th><th class="l">운영·개발</th><th class="l">일정</th></tr></thead><tbody>${missCap.map(r => `<tr><td class="l">${esc(r.name)}</td><td class="l" style="white-space:nowrap">${esc(r.region)}${r.city && r.city !== r.region ? ' ' + esc(r.city) : ''}</td><td class="l">${badge(r.status)}</td><td>${esc(r.capacity.replace(/ ?MW/g, ''))}</td><td class="l">${esc(r.operator || r.developer || '—')}</td><td class="l">${esc(r.timing || '—')}</td></tr>`).join('')}</tbody></table></div>`)}</div>
+  <div style="margin-top:12px">${card('우리 표와 달랐던 점 · 원출처 대조 결과 (' + diff.length + '건)', '참고 지도와 용량·상태가 달랐던 건을 운영사·지자체·공시 원문으로 대조 · 확인 ' + vc('확인') + '건 · 부분 확인 ' + vc('부분 확인') + '건 · 차이 없음 ' + vc('차이 없음') + '건 · 미확인 ' + vc('미확인') + '건 · 대조일 ' + esc(diff.find(d => d.r.verify_date)?.r.verify_date || '—') + " · '우리 표'는 반영 후 값", `<div style="max-height:420px;overflow:auto"><table class="wrap"><thead><tr><th class="l">시설 (참고 지도)</th><th class="l">상태</th><th>참고 지도 용량</th><th class="l">우리 표 (반영 후)</th><th class="l">우리 상태</th><th class="l">대조</th><th class="l">근거·조치</th></tr></thead><tbody>${diff.map(d => `<tr><td class="l">${esc(d.r.name)}</td><td class="l">${badge(d.r.status)}</td><td style="white-space:nowrap">${esc(d.r.capacity || '—')}${d.r.unit && d.r.unit !== '수전' ? '<br><span class="sub">' + esc(d.r.unit) + '</span>' : ''}</td><td class="l">${esc(oCap(d.o))}</td><td class="l" style="white-space:nowrap">${esc(OST[d.o.status] || d.o.status)}</td><td class="l">${d.r.verify ? vbadge(d.r.verify) : '<span class="sub">대조 전</span>'}</td><td class="l">${d.r.verify_note ? esc(d.r.verify_note) + (d.r.verify_url ? srcLink(d.r.verify_url) : '') : [d.noCap ? '우리 표 용량 비어 있음' : '', d.capDiff ? '용량 다름' : '', d.stDiff ? '<b>상태 다름</b>' : '', esc(d.r.note)].filter(Boolean).join(' · ')}</td></tr>`).join('')}</tbody></table></div>`)}</div>
+  <div class="grid2" style="margin-top:12px;grid-template-columns:1.25fr 1fr"><section class="card"><h3>통신 3사 관련 시설 (${telco.length}건)</h3><div class="sub">운영·위탁운영·개발 참여 포함 · <span class="seg">${Object.keys(G).map(k => `<button data-dcrg="${k}" class="${DCR.grp === k ? 'on' : ''}">${G[k]}</button>`).join('')}</span></div>
+  <div style="max-height:360px;overflow:auto;margin-top:6px"><table class="wrap"><thead><tr><th class="l">시설</th><th class="l">지역</th><th class="l">상태</th><th>용량</th><th class="l">기준</th><th class="l">일정</th><th class="l" style="white-space:nowrap">우리 표</th></tr></thead><tbody>${TL.map(r => `<tr><td class="l">${esc(r.name)}</td><td class="l" style="white-space:nowrap">${esc(r.region)}</td><td class="l">${badge(r.status)}</td><td style="white-space:nowrap">${esc(r.capacity || '—')}</td><td class="l">${esc(r.unit || '—')}</td><td class="l">${esc(r.timing || '—')}</td><td class="l" style="white-space:nowrap">${r.our_id ? '있음' : '<span class="neg">없음</span>'}</td></tr>`).join('')}</tbody></table></div></section>
+  ${card('최근 확인된 건 (기록 확인일 순)', '참고 지도의 확인일 기준 상위 12건 · 실제 변경 내역은 원본 「최근 변경」 탭', `<div style="max-height:372px;overflow:auto"><table class="wrap"><thead><tr><th class="l">확인일</th><th class="l">시설</th><th class="l">상태</th><th class="l">내용</th></tr></thead><tbody>${recent.map(r => `<tr><td class="l" style="white-space:nowrap">${esc(r.checked_at.slice(5))}</td><td class="l">${esc(r.name)}</td><td class="l">${badge(r.status)}</td><td class="l">${esc([r.capacity, r.timing].filter(Boolean).join(' · '))}</td></tr>`).join('')}</tbody></table></div>`)}</div>
+  <div class="note">(O) 이 지도는 우리 표보다 <b>수전 용량</b>(통신 3사 기존 센터 포함)과 <b>자산운용사 개발 건</b>(안산·고양·의정부·과천)이 촘촘하고, 우리 표는 IT 부하·테넌트·해저케이블·GW급 MOU가 더 자세하다. 두 표의 용량은 기준(수전/IT/MVA)이 달라 그대로 합치지 않는다. · 출처 ${esc(sv('title'))}${srcLink(url)} · 원자료 manual/dc_map_ref.csv · dc_map_ref_summary.csv · 주 1회 원본의 「최근 변경」을 확인해 갱신</div>`;
+  if (REG.length) barChart($('#c-dcref'), {x: REG.map(r => r.name), stacked: true, height: 270, yfmt: v => nf(v, 0), series: ST.map((s, i) => ({name: STL[s], color: STC[s], values: REG.map(r => r.v[i])}))});
+  el.querySelectorAll('[data-dcrg]').forEach(b => b.onclick = () => { DCR.grp = b.dataset.dcrg; const y = window.scrollY; dcMapRef(); window.scrollTo(0, y); });
+}
+
 function tokenPrice() {
   const el = $('#t-tokpx'); if (!el) return;
   const SRC = S.data.manual.token_price_sources || [], BB = (S.data.computeidx || {}).bloomberg || {};
